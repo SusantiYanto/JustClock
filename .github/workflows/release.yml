@@ -107,6 +107,7 @@ jobs:
             -d "AppVersion=$ver" `
             -d "BinaryPath=$binFull" `
             -o "dist\JustClock_${ver}_windows_x64.msi"
+          Remove-Item -Force -ErrorAction SilentlyContinue "dist\*.wixpdb"
 
       - uses: actions/upload-artifact@v4
         with:

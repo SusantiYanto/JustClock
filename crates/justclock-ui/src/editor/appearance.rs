@@ -460,8 +460,8 @@ impl SettingsApp {
                         setting_row(ui, "Cycle Colors", |ui| {
                             let mut remove_idx: Option<usize> = None;
                             let count = cfg.colors.len();
-                            for i in 0..count {
-                                let mut c32 = hex_to_color32(&cfg.colors[i]);
+                            for (i, hex) in cfg.colors.iter_mut().enumerate() {
+                                let mut c32 = hex_to_color32(hex);
                                 Frame::new()
                                     .fill(BG_CONTROL)
                                     .stroke(Stroke::new(1.0_f32, BORDER_HAIRLINE))
@@ -471,7 +471,7 @@ impl SettingsApp {
                                         ui.horizontal(|ui| {
                                             ui.spacing_mut().item_spacing.x = 5.0;
                                             if ui.color_edit_button_srgba(&mut c32).changed() {
-                                                cfg.colors[i] = color32_to_hex(c32);
+                                                *hex = color32_to_hex(c32);
                                                 hue_changed = true;
                                             }
                                             ui.label(
