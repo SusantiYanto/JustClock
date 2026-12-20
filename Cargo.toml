@@ -1,0 +1,76 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/justclock-core",
+    "crates/justclock-render",
+    "crates/justclock-platform",
+    "crates/justclock-ui",
+    "crates/justclock-app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+authors = ["JustClock Contributors"]
+license = "MIT"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+
+[workspace.dependencies]
+anyhow = "1.0"
+chrono = { version = "0.4", features = ["clock"] }
+cosmic-text = "0.12"
+directories = "5.0"
+eframe = { version = "0.31", default-features = false, features = ["glow", "x11", "wayland"] }
+egui = "0.31"
+rfd = "0.15"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tiny-skia = "0.11"
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+justclock-core = { path = "crates/justclock-core" }
+justclock-render = { path = "crates/justclock-render" }
+justclock-platform = { path = "crates/justclock-platform" }
+justclock-ui = { path = "crates/justclock-ui" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# Enable full LLVM SIMD auto-vectorization for software pixel rasterization & BGRA upload.
+[profile.release.package.tiny-skia]
+opt-level = 3
+
+[profile.release.package.justclock-render]
+opt-level = 3
+
+[profile.release.package.justclock-platform]
+opt-level = 3

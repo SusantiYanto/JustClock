@@ -1,0 +1,28 @@
+/// All 24 curated bundled `.ttf` fonts embedded directly into the binary so `justclock.exe`
+/// runs as a single portable file from anywhere without requiring an external `assets/` folder.
+pub const BUNDLED_FONT_DATA: &[&[u8]] = &[
+    include_bytes!("../../../assets/fonts/Anton-Regular.ttf"),
+    include_bytes!("../../../assets/fonts/BebasNeue-Regular.ttf"),
+    include_bytes!("../../../assets/fonts/CormorantGaramond-Regular.ttf"),
+    include_bytes!("../../../assets/fonts/CormorantGaramond-SemiBold.ttf"),
+    include_bytes!("../../../assets/fonts/DMMono-Medium.ttf"),
+    include_bytes!("../../../assets/fonts/DMMono-Regular.ttf"),
+    include_bytes!("../../../assets/fonts/Fraunces-Black.ttf"),
+    include_bytes!("../../../assets/fonts/Fraunces-Bold.ttf"),
+    include_bytes!("../../../assets/fonts/InstrumentSerif-Italic.ttf"),
+    include_bytes!("../../../assets/fonts/InstrumentSerif-Regular.ttf"),
+    include_bytes!("../../../assets/fonts/JetBrainsMono-Bold.ttf"),
+    include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf"),
+    include_bytes!("../../../assets/fonts/Outfit-Bold.ttf"),
+    include_bytes!("../../../assets/fonts/Outfit-Light.ttf"),
+    include_bytes!("../../../assets/fonts/Outfit-Medium.ttf"),
+    include_bytes!("../../../assets/fonts/PlusJakartaSans-Bold.ttf"),
+    include_bytes!("../../../assets/fonts/PlusJakartaSans-ExtraBold.ttf"),
+    include_bytes!("../../../assets/fonts/PlusJakartaSans-Medium.ttf"),
+    include_bytes!("../../../assets/fonts/PlusJakartaSans-Regular.ttf"),
+    include_bytes!("../../../assets/fonts/PlusJakartaSans-SemiBold.ttf"),
+    include_bytes!("../../../assets/fonts/Silkscreen-Regular.ttf"),
+    include_bytes!("../../../assets/fonts/SpaceGrotesk-Bold.ttf"),
+    include_bytes!("../../../assets/fonts/SpaceGrotesk-Regular.ttf"),
+    include_bytes!("../../../assets/fonts/Syne-ExtraBold.ttf"),
+];

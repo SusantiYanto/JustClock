@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JustClock — Ultra-Lightweight Native Desktop Clock</title>
+  <meta name="description" content="Download JustClock for Windows, Linux, and macOS. Native Rust desktop clock with ~11 MB RAM, 0% GPU overlay, 78+ handcrafted designs, RGB hue cycle, and live TOML themes." />
+  <link rel="icon" type="image/png" href="images/justclock-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-window: #141417;
+      --bg-header: #18181C;
+      --bg-surface: #1C1C21;
+      --bg-well: #0F0F12;
+      --bg-control: #26262C;
+      --bg-control-hover: #313139;
+      --border: #2C2C34;
+      --border-subtle: #24242B;
+      --text-primary: #F4F4F6;
+      --text-secondary: #9C9CA8;
+      --text-muted: #70707C;
+      --accent: #F4F4F6;
+      --accent-ink: #121214;
+      --live: #34D399;
+      --radius: 10px;
+      --sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg-window);
+      color: var(--text-primary);
+      font-family: var(--sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    /* Top Nav */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(24, 24, 28, 0.88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+    }
+    .brand img { width: 28px; height: 28px; border-radius: 7px; }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--live);
+      display: inline-block;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-well);
+      border: 1px solid var(--border);
+      padding: 3px;
+      border-radius: 8px;
+    }
+    .nav-links a {
+      padding: 5px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      transition: 0.15s ease;
+    }
+    .nav-links a:hover { color: var(--text-primary); background: var(--bg-control); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); }
+    .btn-primary:hover { background: #FFFFFF; }
+    .btn-ghost {
+      background: var(--bg-control);
+      color: var(--text-primary);
+      border-color: var(--border);
+    }
+    .btn-ghost:hover { background: var(--bg-control-hover); border-color: #5C5C66; }
+
+    /* Container */
+    main { max-width: 1100px; margin: 0 auto; padding: 0 24px 80px; }
+
+    /* Hero */
+    .hero {
+      padding: 68px 0 48px;
+      text-align: center;
+    }
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 13px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 22px;
+    }
+    .hero h1 {
+      font-size: clamp(36px, 6vw, 56px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      margin-bottom: 16px;
+    }
+    .hero p {
+      max-width: 640px;
+      margin: 0 auto 28px;
+      font-size: 16.5px;
+      color: var(--text-secondary);
+    }
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 36px;
+    }
+    .hero-actions .btn { padding: 11px 22px; font-size: 14px; }
+
+    /* Metrics Bar */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      max-width: 860px;
+      margin: 0 auto 48px;
+    }
+    .metric-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 14px;
+      text-align: left;
+    }
+    .metric-val {
+      font-family: var(--mono);
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin-bottom: 3px;
+    }
+    .metric-lbl { font-size: 12px; color: var(--text-muted); }
+
+    /* Showcase Screenshot */
+    .showcase-frame {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+      margin-bottom: 64px;
+    }
+    .showcase-frame img {
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      display: block;
+    }
+
+    /* Section Headers */
+    section { margin-bottom: 72px; }
+    .sec-eyebrow {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .sec-title {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+    .sec-sub {
+      color: var(--text-secondary);
+      font-size: 14.5px;
+      margin-bottom: 24px;
+      max-width: 660px;
+    }
+
+    /* OS Download Switcher */
+    .os-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .os-tabs {
+      display: inline-flex;
+      background: var(--bg-well);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .os-tab {
+      background: transparent;
+      color: var(--text-secondary);
+      border: none;
+      padding: 7px 18px;
+      border-radius: 6px;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .os-tab.active { background: var(--accent); color: var(--accent-ink); }
+    .os-tab:not(.active):hover { color: var(--text-primary); }
+
+    .release-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dl-panel { display: none; }
+    .dl-panel.active { display: block; }
+
+    .dl-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 12px;
+    }
+    .dl-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      transition: border-color 0.15s ease;
+    }
+    .dl-card:hover { border-color: #5C5C66; }
+    .dl-card.recommended { border-color: rgba(244, 244, 246, 0.55); }
+    .dl-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .dl-name { font-weight: 600; font-size: 15px; }
+    .tag {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--bg-control);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+    .tag.rec {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+    .dl-desc { font-size: 13px; color: var(--text-secondary); }
+    .dl-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .dl-file {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .note-box {
+      margin-top: 16px;
+      background: var(--bg-header);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 13px 16px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    code {
+      font-family: var(--mono);
+      background: var(--bg-well);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+
+    /* Features Grid */
+    .feat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .feat-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .feat-card h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+    .feat-card p { font-size: 13px; color: var(--text-secondary); }
+
+    /* Two-column Tray + Styles */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      align-items: center;
+    }
+    .split-grid img {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 14px;
+    }
+    .chip {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 5px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    /* Comparison Table */
+    .table-wrap {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td {
+      text-align: left;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    th {
+      background: var(--bg-header);
+      font-size: 12px;
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    tr:last-child td { border-bottom: none; }
+    td.hi { color: var(--text-primary); font-weight: 600; }
+    td.dim { color: var(--text-secondary); }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 24px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    footer a { color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+
+    @media (max-width: 820px) {
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .feat-grid { grid-template-columns: 1fr; }
+      .split-grid { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav-inner">
+      <a href="#" class="brand">
+        <img src="images/justclock-icon.png" alt="JustClock" />
+        <span>JustClock</span>
+        <span class="live-dot" title="Active release"></span>
+      </a>
+      <nav class="nav-links">
+        <a href="#downloads">Downloads</a>
+        <a href="#features">Features</a>
+        <a href="#designs">Designs</a>
+        <a href="#benchmarks">Benchmarks</a>
+      </nav>
+      <a id="gh-repo-link" href="https://github.com/SusantiYanto/JustClock" class="btn btn-ghost" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="pill-badge">
+        <span class="live-dot"></span>
+        <span id="hero-version">v0.1.0 · Rust · Windows / Linux / macOS</span>
+      </div>
+      <h1>Timeless desktop clocks. Zero bloat.</h1>
+      <p>
+        JustClock is an ultra-lightweight native desktop clock engine built in Rust.
+        78+ handcrafted designs, smooth RGB hue cycling, interactive layout editing, and live TOML theming — running at ~11 MB RAM and 0% GPU.
+      </p>
+      <div class="hero-actions">
+        <a id="primary-dl-btn" href="#downloads" class="btn btn-primary">Download for your OS</a>
+        <a id="all-releases-btn" href="https://github.com/SusantiYanto/JustClock/releases/latest" class="btn btn-ghost" target="_blank" rel="noopener">View All Releases</a>
+      </div>
+
+      <div class="metrics">
+        <div class="metric-card">
+          <div class="metric-val">~11 MB</div>
+          <div class="metric-lbl">Private RAM Overlay</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val">0% GPU</div>
+          <div class="metric-lbl">Pure Native Compositing</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val">78+</div>
+          <div class="metric-lbl">Handcrafted Clock Designs</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val">~8 MB</div>
+          <div class="metric-lbl">Single Native Binary</div>
+        </div>
+      </div>
+
+      <div class="showcase-frame">
+        <img src="images/screenshot-settings.png" alt="JustClock Settings Studio Interface" />
+      </div>
+    </section>
+
+    <!-- Complete Cross-OS Downloads -->
+    <section id="downloads">
+      <div class="sec-eyebrow">Installers &amp; Portable Builds</div>
+      <h2 class="sec-title">Download JustClock</h2>
+      <p class="sec-sub">
+        Official pre-built installers and portable archives for Windows, Linux, and macOS — automatically built and checksummed with <code>SHA256SUMS.txt</code> on every release.
+      </p>
+
+      <div class="os-bar">
+        <div class="os-tabs" role="tablist">
+          <button class="os-tab active" data-os="windows">Windows</button>
+          <button class="os-tab" data-os="linux">Linux</button>
+          <button class="os-tab" data-os="macos">macOS</button>
+        </div>
+        <div class="release-meta">
+          <span id="release-tag-label">Latest Release</span>
+          <span>·</span>
+          <a id="sha-link" href="https://github.com/SusantiYanto/JustClock/releases/latest" target="_blank" rel="noopener" style="text-decoration:underline;">SHA256SUMS.txt</a>
+        </div>
+      </div>
+
+      <!-- WINDOWS -->
+      <div class="dl-panel active" id="panel-windows">
+        <div class="dl-grid">
+          <div class="dl-card recommended">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">Windows x64 Installer</span>
+                <span class="tag rec">Recommended</span>
+              </div>
+              <p class="dl-desc">Standard Inno Setup installer with Start Menu entry, optional Desktop shortcut, Start with Windows toggle, and clean uninstaller.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="windows_x64-setup.exe">windows_x64-setup.exe</span>
+              <a class="btn btn-primary" data-asset-match="windows_x64-setup.exe" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">Windows x64 MSI</span>
+                <span class="tag">.msi</span>
+              </div>
+              <p class="dl-desc">Standard per-user Microsoft Installer package suited for clean or silent deployment.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="windows_x64.msi">windows_x64.msi</span>
+              <a class="btn btn-ghost" data-asset-match="windows_x64.msi" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">Windows x64 Portable ZIP</span>
+                <span class="tag">Portable</span>
+              </div>
+              <p class="dl-desc">Extract anywhere and run — includes <code>portable.flag</code> so configs, custom themes, and fonts stay next to the executable.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="windows_x64_portable.zip">windows_x64_portable.zip</span>
+              <a class="btn btn-ghost" data-asset-match="windows_x64_portable.zip" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">Windows x64 Standalone EXE</span>
+                <span class="tag">.exe</span>
+              </div>
+              <p class="dl-desc">Single self-contained 64-bit native executable with zero installation required.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="windows_x64_portable.exe">windows_x64_portable.exe</span>
+              <a class="btn btn-ghost" data-asset-match="windows_x64_portable.exe" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+        </div>
+        <div class="note-box">
+          <span>Supports <strong>Windows 10 &amp; Windows 11</strong> with native Win32 per-pixel alpha compositing and a custom dark System Tray popup.</span>
+        </div>
+      </div>
+
+      <!-- LINUX -->
+      <div class="dl-panel" id="panel-linux">
+        <div class="dl-grid">
+          <div class="dl-card recommended">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">Linux AppImage (Universal)</span>
+                <span class="tag rec">Recommended</span>
+              </div>
+              <p class="dl-desc">Single portable executable for Ubuntu, Fedora, Arch, Mint, and most x86_64 Linux distributions.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="linux_amd64.AppImage">linux_amd64.AppImage</span>
+              <a class="btn btn-primary" data-asset-match="linux_amd64.AppImage" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">Debian / Ubuntu Package</span>
+                <span class="tag">.deb</span>
+              </div>
+              <p class="dl-desc">Native package for Ubuntu, Debian, Linux Mint, and Pop!_OS with desktop launcher integration.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="linux_amd64.deb">linux_amd64.deb</span>
+              <a class="btn btn-ghost" data-asset-match="linux_amd64.deb" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">Fedora / RHEL Package</span>
+                <span class="tag">.rpm</span>
+              </div>
+              <p class="dl-desc">Native RPM package for Fedora, openSUSE, Rocky, and RHEL-based distributions.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="linux_x86_64.rpm">linux_x86_64.rpm</span>
+              <a class="btn btn-ghost" data-asset-match="linux_x86_64.rpm" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">Linux Portable Archive</span>
+                <span class="tag">.tar.gz</span>
+              </div>
+              <p class="dl-desc">Minimal compressed tarball with the pure-Rust binary and <code>portable.flag</code>.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="linux_x64_portable.tar.gz">linux_x64_portable.tar.gz</span>
+              <a class="btn btn-ghost" data-asset-match="linux_x64_portable.tar.gz" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+        </div>
+        <div class="note-box">
+          <span>Supports <strong>Wayland (<code>wlr-layer-shell</code>)</strong> and automatic <strong>X11 32-bit ARGB</strong> fallback with pure-Rust StatusNotifierItem tray. For AppImage, run <code>chmod +x JustClock_*.AppImage</code>.</span>
+        </div>
+      </div>
+
+      <!-- MACOS -->
+      <div class="dl-panel" id="panel-macos">
+        <div class="dl-grid">
+          <div class="dl-card recommended">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">macOS Universal Disk Image</span>
+                <span class="tag rec">Recommended</span>
+              </div>
+              <p class="dl-desc">Single universal <code>JustClock.app</code> running natively on both Apple Silicon (M1–M4) and Intel Macs.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="macos_universal.dmg">macos_universal.dmg</span>
+              <a class="btn btn-primary" data-asset-match="macos_universal.dmg" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">macOS Universal Installer</span>
+                <span class="tag">.pkg</span>
+              </div>
+              <p class="dl-desc">Guided macOS installer package placing <code>JustClock.app</code> directly into <code>/Applications</code>.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="macos_universal.pkg">macos_universal.pkg</span>
+              <a class="btn btn-ghost" data-asset-match="macos_universal.pkg" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">Apple Silicon (M1–M4) DMG</span>
+                <span class="tag">arm64</span>
+              </div>
+              <p class="dl-desc">Smaller Apple Silicon-only disk image with Retina AppKit compositing and Menu Bar controls.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="macos_arm64.dmg">macos_arm64.dmg</span>
+              <a class="btn btn-ghost" data-asset-match="macos_arm64.dmg" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">Intel Mac DMG</span>
+                <span class="tag">x64</span>
+              </div>
+              <p class="dl-desc">Dedicated x86_64 disk image for Intel-based MacBooks and iMacs.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="macos_x64.dmg">macos_x64.dmg</span>
+              <a class="btn btn-ghost" data-asset-match="macos_x64.dmg" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">Apple Silicon Portable ZIP</span>
+                <span class="tag">arm64 .zip</span>
+              </div>
+              <p class="dl-desc">Direct <code>JustClock.app</code> archive for Apple Silicon Macs.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="macos_arm64_portable.zip">macos_arm64_portable.zip</span>
+              <a class="btn btn-ghost" data-asset-match="macos_arm64_portable.zip" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <div class="dl-head">
+                <span class="dl-name">Intel Mac Portable ZIP</span>
+                <span class="tag">x64 .zip</span>
+              </div>
+              <p class="dl-desc">Direct <code>JustClock.app</code> archive for Intel Macs.</p>
+            </div>
+            <div class="dl-foot">
+              <span class="dl-file" data-asset-label="macos_x64_portable.zip">macos_x64_portable.zip</span>
+              <a class="btn btn-ghost" data-asset-match="macos_x64_portable.zip" href="https://github.com/SusantiYanto/JustClock/releases/latest">Download</a>
+            </div>
+          </div>
+        </div>
+        <div class="note-box">
+          <span>Unsigned community build — on first open, right-click <code>JustClock.app</code> → <strong>Open</strong>, or run <code>xattr -cr /Applications/JustClock.app</code>.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features">
+      <div class="sec-eyebrow">Engineered for Efficiency</div>
+      <h2 class="sec-title">Zero bloat. Maximum craft.</h2>
+      <p class="sec-sub">Every subsystem stays virtually invisible while you work or game, while giving you a complete visual studio whenever you customize.</p>
+      <div class="feat-grid">
+        <div class="feat-card">
+          <h3>Two-Process Isolation</h3>
+          <p>The desktop overlay runs at ~11 MB RAM and 0% GPU. The Settings Studio opens as an isolated process and returns 100% of its memory the instant you close it.</p>
+        </div>
+        <div class="feat-card">
+          <h3>Smooth RGB Hue Cycle</h3>
+          <p>Real-time color rotation with 9-stop wave gradients, per-character flowing rainbows, 7 built-in RGB palettes, and 2–5 custom color stops.</p>
+        </div>
+        <div class="feat-card">
+          <h3>Interactive Edit Layout</h3>
+          <p>Drag individual layers with snap guides, resize the desktop canvas frame, auto-fit bounds, and step through changes with full Undo/Redo (Ctrl+Z / Ctrl+Y).</p>
+        </div>
+        <div class="feat-card">
+          <h3>Live TOML Code Editor</h3>
+          <p>Inspect or rewrite any preset's shapes, fonts, rings, hands, and effects directly in TOML with instant live desktop updates and one-click Revert.</p>
+        </div>
+        <div class="feat-card">
+          <h3>Smart Fullscreen Auto-Pause</h3>
+          <p>Automatically pauses redraws when a fullscreen game or lock screen is active, dropping CPU usage to 0.0% until you return to the desktop.</p>
+        </div>
+        <div class="feat-card">
+          <h3>100% Native &amp; Offline</h3>
+          <p>Dedicated Win32, Wayland/X11, and AppKit backends with zero telemetry, zero cloud accounts, and optional portable mode via <code>portable.flag</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tray & Designs Showcase -->
+    <section id="designs">
+      <div class="split-grid">
+        <img src="images/screenshot-tray.png" alt="JustClock Custom Dark System Tray Menu" />
+        <div>
+          <div class="sec-eyebrow">Custom Layered Tray &amp; 78+ Built-In Presets</div>
+          <h2 class="sec-title">Instant switching from your tray.</h2>
+          <p class="sec-sub" style="margin-bottom:10px;">
+            Switch any of the 78+ built-in or imported designs, rename presets inline, toggle click-through lock, or pin Always on Top straight from the System Tray or macOS Menu Bar.
+          </p>
+          <div class="chip-wrap">
+            <span class="chip">JustClock Signature</span><span class="chip">Ribbon Bars RGB</span>
+            <span class="chip">Editorial Glass</span><span class="chip">Sculptural Poster</span>
+            <span class="chip">Solar Arch</span><span class="chip">Halo Crest</span>
+            <span class="chip">Orbit Rim</span><span class="chip">Zen Ring</span>
+            <span class="chip">Bauhaus Analog</span><span class="chip">Mondaine Railway</span>
+            <span class="chip">Leica Chronograph</span><span class="chip">Braun Flip</span>
+            <span class="chip">ASCII Matrix</span><span class="chip">ASCII Figlet</span>
+            <span class="chip">Nothing Matrix</span><span class="chip">StandBy Giant</span>
+            <span class="chip">Corner Block</span><span class="chip">Diagonal Blade</span>
+            <span class="chip">Vogue Serif</span><span class="chip">Kyoto Print</span>
+            <span class="chip">Arcade Pixel</span><span class="chip">+ 57 More</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Benchmarks -->
+    <section id="benchmarks">
+      <div class="sec-eyebrow">Footprint</div>
+      <h2 class="sec-title">How JustClock compares</h2>
+      <p class="sec-sub">Measured resource footprint on a 1080p desktop.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>JustClock (Rust)</th>
+              <th>Rainmeter (C++)</th>
+              <th>Electron / WebView Clocks</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Binary / Install Size</td>
+              <td class="hi">~8–12 MB</td>
+              <td class="dim">~20–50 MB</td>
+              <td class="dim">~120–250 MB</td>
+            </tr>
+            <tr>
+              <td>RAM — Desktop Overlay</td>
+              <td class="hi">~9–18 MB (0% GPU)</td>
+              <td class="dim">~25–60 MB</td>
+              <td class="dim">~150–350 MB</td>
+            </tr>
+            <tr>
+              <td>CPU — Standard Clock</td>
+              <td class="hi">~0.0–0.1%</td>
+              <td class="dim">~0.2–1.0%</td>
+              <td class="dim">~1–4%</td>
+            </tr>
+            <tr>
+              <td>CPU — 30 FPS RGB Cycle</td>
+              <td class="hi">~4.7% (SIMD cached)</td>
+              <td class="dim">~6–12%</td>
+              <td class="dim">~10–20%</td>
+            </tr>
+            <tr>
+              <td>Platforms</td>
+              <td class="hi">Windows · Linux · macOS</td>
+              <td class="dim">Windows</td>
+              <td class="dim">Cross-platform</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    JustClock is free, open-source software licensed under the MIT License. ·
+    <a id="footer-gh-link" href="https://github.com/SusantiYanto/JustClock" target="_blank" rel="noopener">Source on GitHub</a>
+  </footer>
+
+  <script>
+    (function () {
+      let owner = 'SusantiYanto';
+      let repo = 'JustClock';
+      if (window.location.hostname.endsWith('.github.io')) {
+        owner = window.location.hostname.split('.')[0];
+        const seg = window.location.pathname.split('/').filter(Boolean)[0];
+        if (seg) repo = seg;
+      }
+
+      const repoUrl = `https://github.com/${owner}/${repo}`;
+      const latestUrl = `${repoUrl}/releases/latest`;
+      document.getElementById('gh-repo-link').href = repoUrl;
+      document.getElementById('footer-gh-link').href = repoUrl;
+      document.getElementById('all-releases-btn').href = latestUrl;
+      document.getElementById('sha-link').href = latestUrl;
+
+      const tabs = document.querySelectorAll('.os-tab');
+      const panels = document.querySelectorAll('.dl-panel');
+      function selectOS(os) {
+        tabs.forEach(t => t.classList.toggle('active', t.dataset.os === os));
+        panels.forEach(p => p.classList.toggle('active', p.id === `panel-${os}`));
+      }
+      tabs.forEach(t => t.addEventListener('click', () => selectOS(t.dataset.os)));
+
+      const ua = navigator.userAgent.toLowerCase();
+      let detectedOS = 'windows';
+      let primaryLabel = 'Download for Windows';
+      let primaryMatch = 'windows_x64-setup.exe';
+      if (ua.includes('mac os') || ua.includes('macintosh')) {
+        detectedOS = 'macos';
+        primaryLabel = 'Download for macOS';
+        primaryMatch = 'macos_universal.dmg';
+      } else if (ua.includes('linux') && !ua.includes('android')) {
+        detectedOS = 'linux';
+        primaryLabel = 'Download for Linux';
+        primaryMatch = 'linux_amd64.AppImage';
+      }
+      selectOS(detectedOS);
+      const primaryBtn = document.getElementById('primary-dl-btn');
+      primaryBtn.textContent = primaryLabel;
+
+      function fmtBytes(b) {
+        if (!b || b <= 0) return '';
+        const mb = b / (1024 * 1024);
+        return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(b / 1024)} KB`;
+      }
+
+      fetch(`https://api.github.com/repos/${owner}/${repo}/releases/latest`)
+        .then(r => (r.ok ? r.json() : null))
+        .then(rel => {
+          if (!rel || !Array.isArray(rel.assets)) return;
+          const tag = rel.tag_name || 'v0.1.0';
+          document.getElementById('hero-version').textContent = `${tag} · Rust · Windows / Linux / macOS`;
+          document.getElementById('release-tag-label').textContent = `Release ${tag}`;
+
+          const shaAsset = rel.assets.find(a => a.name === 'SHA256SUMS.txt');
+          if (shaAsset) document.getElementById('sha-link').href = shaAsset.browser_download_url;
+
+          document.querySelectorAll('[data-asset-match]').forEach(link => {
+            const needle = link.dataset.assetMatch;
+            const match = rel.assets.find(a => a.name.endsWith(needle));
+            if (match) {
+              link.href = match.browser_download_url;
+              const lbl = document.querySelector(`[data-asset-label="${needle}"]`);
+              if (lbl) lbl.textContent = `${match.name} · ${fmtBytes(match.size)}`;
+            }
+          });
+
+          const heroAsset = rel.assets.find(a => a.name.endsWith(primaryMatch));
+          if (heroAsset) {
+            primaryBtn.href = heroAsset.browser_download_url;
+            primaryBtn.textContent = `${primaryLabel} (${tag})`;
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>

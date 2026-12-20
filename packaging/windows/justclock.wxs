@@ -1,0 +1,43 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="JustClock"
+    Manufacturer="SusantiYanto"
+    Version="$(var.AppVersion)"
+    UpgradeCode="4D8F1C3A-6E92-4B75-81A0-3F7E9C2D64B1"
+    Scope="perUser">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of JustClock is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="JustClockIcon.ico" SourceFile="assets\justclock.ico" />
+    <Property Id="ARPPRODUCTICON" Value="JustClockIcon.ico" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="JustClock" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="JustClock" />
+    </StandardDirectory>
+
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <Component Id="MainExecutable" Guid="7E3A9B14-2C85-4D6F-9B01-84A5E2C7F930">
+        <File Id="JustClockExe" Source="$(var.BinaryPath)" Name="justclock.exe" />
+        <File Id="LicenseFile" Source="LICENSE" />
+        <RemoveFolder Id="CleanInstallFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\SusantiYanto\JustClock" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Component Id="StartMenuShortcuts" Directory="ApplicationProgramsFolder" Guid="A2C68F05-19E4-47B3-8D52-61F0A4E9C827">
+      <Shortcut Id="JustClockStartShortcut" Name="JustClock" Description="Minimalist Native Desktop Clock" Target="[INSTALLFOLDER]justclock.exe" WorkingDirectory="INSTALLFOLDER" Icon="JustClockIcon.ico" />
+      <Shortcut Id="JustClockSettingsShortcut" Name="JustClock Settings" Description="Open JustClock Settings" Target="[INSTALLFOLDER]justclock.exe" Arguments="--settings" WorkingDirectory="INSTALLFOLDER" Icon="JustClockIcon.ico" />
+      <RemoveFolder Id="CleanProgramMenu" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\SusantiYanto\JustClock" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Feature Id="MainFeature" Title="JustClock" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+      <ComponentRef Id="StartMenuShortcuts" />
+    </Feature>
+  </Package>
+</Wix>

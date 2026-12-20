@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=JustClock
+GenericName=Desktop Clock
+Comment=Ultra-lightweight native desktop clock and customizable widget engine
+Exec=justclock
+Icon=justclock
+Terminal=false
+Categories=Utility;Clock;DesktopSettings;
+Keywords=clock;desktop;widget;overlay;minimalist;rust;
+StartupNotify=false

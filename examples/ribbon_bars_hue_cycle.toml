@@ -1,0 +1,158 @@
+[meta]
+id = "ribbon_bars"
+name = "Ribbon Bars"
+author = "JustClock"
+description = "Three stacked flat translucent ribbon bars with RGB color-cycling text."
+version = 1
+
+[canvas]
+width = 392
+height = 222
+padding = 12
+flip_x = false
+flip_y = false
+
+[palette]
+accent = "#88C0D0"
+border = "#88C0D048"
+glow = "#81A1C1"
+muted = "#A3B1C6"
+primary = "#ECEFF4"
+secondary = "#D8DEE9"
+surface = "#2E3440DF"
+
+[display]
+show_hours = true
+show_minutes = true
+show_seconds = true
+show_day = true
+show_date = true
+
+[[layers]]
+type = "shape"
+id = "rb_bar_day"
+visible = true
+kind = "rounded_rect"
+x = 12.0
+y = 12.0
+w = 368.0
+h = 60.0
+radius = 0.0
+fill_color = "@surface"
+stroke_width = 0.0
+rotation_deg = 0.0
+opacity = 0.9200000166893005
+effects = []
+
+[[layers]]
+type = "shape"
+id = "rb_bar_date"
+visible = true
+kind = "rounded_rect"
+x = 12.0
+y = 78.0
+w = 368.0
+h = 60.0
+radius = 0.0
+fill_color = "@surface"
+stroke_width = 0.0
+rotation_deg = 0.0
+opacity = 0.9200000166893005
+effects = []
+
+[[layers]]
+type = "shape"
+id = "rb_bar_time"
+visible = true
+kind = "rounded_rect"
+x = 12.0
+y = 144.0
+w = 368.0
+h = 60.0
+radius = 0.0
+fill_color = "@surface"
+stroke_width = 0.0
+rotation_deg = 0.0
+opacity = 0.9599999785423279
+effects = []
+
+[[layers]]
+type = "text"
+id = "rb_day"
+visible = true
+content = "{day_upper}"
+font = "Outfit"
+weight = 300
+italic = false
+size = 42.0
+x = 20.0
+y = 15.0
+width = 352.0
+align = "left"
+letter_spacing = 1.399999976158142
+rotation_deg = 0.0
+arc_radius = 0.0
+uppercase = true
+opacity = 0.9599999785423279
+effects = []
+
+[layers.fill]
+kind = "hue_cycle"
+speed = 0.2
+offset = 0.0
+saturation = 1.0
+lightness = 0.6
+
+[[layers]]
+type = "text"
+id = "rb_date"
+visible = true
+content = "{date} {month_short}"
+font = "Outfit"
+weight = 300
+italic = false
+size = 42.0
+x = 20.0
+y = 81.0
+width = 352.0
+align = "left"
+letter_spacing = 1.399999976158142
+rotation_deg = 0.0
+arc_radius = 0.0
+uppercase = true
+opacity = 0.9599999785423279
+effects = []
+
+[layers.fill]
+kind = "hue_cycle"
+speed = 0.2
+offset = 120.0
+saturation = 1.0
+lightness = 0.6
+
+[[layers]]
+type = "text"
+id = "rb_time"
+visible = true
+content = "{hour_12_short}:{minute}.{second} {ampm}"
+font = "Outfit"
+weight = 300
+italic = false
+size = 42.0
+x = 20.0
+y = 147.0
+width = 352.0
+align = "left"
+letter_spacing = 0.800000011920929
+rotation_deg = 0.0
+arc_radius = 0.0
+uppercase = false
+opacity = 0.9599999785423279
+effects = []
+
+[layers.fill]
+kind = "hue_cycle"
+speed = 0.2
+offset = 240.0
+saturation = 1.0
+lightness = 0.6

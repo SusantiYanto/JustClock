@@ -1,0 +1,375 @@
+name: Release (Windows, Linux, macOS)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VER="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    needs: prepare
+    name: Windows (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: win-x64
+
+      - name: Build release binary
+        run: cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Package Portable EXE & ZIP
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.prepare.outputs.version }}"
+          $bin = "target\x86_64-pc-windows-msvc\release\justclock.exe"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+
+          # 1. Standalone portable EXE
+          Copy-Item $bin "dist\JustClock_${ver}_windows_x64_portable.exe"
+
+          # 2. Portable ZIP (includes portable.flag so config & themes stay next to exe)
+          $stage = "dist\stage_x64"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item $bin "$stage\justclock.exe"
+          Copy-Item LICENSE "$stage\"
+          Set-Content -Path "$stage\portable.flag" -Value "portable"
+          Compress-Archive -Path "$stage\*" -DestinationPath "dist\JustClock_${ver}_windows_x64_portable.zip" -Force
+          Remove-Item -Recurse -Force $stage
+
+      - name: Build Inno Setup installer (-setup.exe)
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            if (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe") {
+              $isccPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            } else {
+              choco install innosetup -y --no-progress
+              $isccPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            }
+          } else {
+            $isccPath = $iscc.Source
+          }
+          $binFull = (Resolve-Path "target\x86_64-pc-windows-msvc\release\justclock.exe").Path
+          & $isccPath `
+            "/DAppVersion=${{ needs.prepare.outputs.version }}" `
+            "/DAppArch=x64" `
+            "/DBinaryPath=$binFull" `
+            "packaging\windows\justclock.iss"
+
+      - name: Build WiX MSI installer (.msi)
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
+          if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
+            dotnet tool install --global wix --version 4.0.5
+          }
+          $ver = "${{ needs.prepare.outputs.version }}"
+          $binFull = (Resolve-Path "target\x86_64-pc-windows-msvc\release\justclock.exe").Path
+          wix build packaging\windows\justclock.wxs `
+            -arch x64 `
+            -d "AppVersion=$ver" `
+            -d "BinaryPath=$binFull" `
+            -o "dist\JustClock_${ver}_windows_x64.msi"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/JustClock_*
+
+  build-linux:
+    needs: prepare
+    name: Linux (x86_64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build & packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            pkg-config libgl1-mesa-dev libx11-dev libxkbcommon-dev libwayland-dev \
+            rpm desktop-file-utils
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: linux-x64
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Package Portable .tar.gz, .deb, .rpm, and .AppImage
+        run: |
+          set -euo pipefail
+          VER="${{ needs.prepare.outputs.version }}"
+          mkdir -p dist
+
+          # 1. Portable tar.gz
+          STAGE="dist/JustClock_${VER}_linux_x64_portable"
+          mkdir -p "$STAGE"
+          cp target/release/justclock "$STAGE/justclock"
+          chmod +x "$STAGE/justclock"
+          cp LICENSE "$STAGE/"
+          echo "portable" > "$STAGE/portable.flag"
+          tar -C dist -czf "dist/JustClock_${VER}_linux_x64_portable.tar.gz" "JustClock_${VER}_linux_x64_portable"
+          rm -rf "$STAGE"
+
+          # 2. Debian / Ubuntu .deb
+          DEB="dist/deb-root"
+          mkdir -p "$DEB/DEBIAN" \
+                   "$DEB/usr/bin" \
+                   "$DEB/usr/share/applications" \
+                   "$DEB/usr/share/icons/hicolor/256x256/apps"
+          cp target/release/justclock "$DEB/usr/bin/justclock"
+          chmod 755 "$DEB/usr/bin/justclock"
+          cp packaging/linux/justclock.desktop "$DEB/usr/share/applications/justclock.desktop"
+          cp docs/images/justclock-icon.png "$DEB/usr/share/icons/hicolor/256x256/apps/justclock.png"
+          cat > "$DEB/DEBIAN/control" <<EOF
+          Package: justclock
+          Version: ${VER}
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Maintainer: SusantiYanto <mukizasite@gmail.com>
+          Depends: libc6, libgl1, libx11-6
+          Recommends: libxkbcommon0, libwayland-client0
+          Description: Ultra-lightweight native desktop clock and widget engine
+           JustClock renders 78+ handcrafted desktop clock designs with native Wayland
+           and X11 transparency, RGB hue cycling, interactive layout editing, and TOML themes.
+          EOF
+          dpkg-deb --root-owner-group --build "$DEB" "dist/JustClock_${VER}_linux_amd64.deb"
+          rm -rf "$DEB"
+
+          # 3. Fedora / RHEL .rpm
+          RPMTOP="$(pwd)/dist/rpmbuild"
+          mkdir -p "$RPMTOP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          cat > "$RPMTOP/SPECS/justclock.spec" <<EOF
+          %global debug_package %{nil}
+          Name:           justclock
+          Version:        ${VER}
+          Release:        1%{?dist}
+          Summary:        Ultra-lightweight native desktop clock and widget engine
+          License:        MIT
+          URL:            https://github.com/SusantiYanto/JustClock
+
+          %description
+          Ultra-lightweight native desktop clock and customizable widget engine
+          written in Rust with 78+ built-in designs, RGB cycling, and TOML themes.
+
+          %install
+          mkdir -p %{buildroot}/usr/bin
+          mkdir -p %{buildroot}/usr/share/applications
+          mkdir -p %{buildroot}/usr/share/icons/hicolor/256x256/apps
+          install -m 755 $(pwd)/target/release/justclock %{buildroot}/usr/bin/justclock
+          install -m 644 $(pwd)/packaging/linux/justclock.desktop %{buildroot}/usr/share/applications/justclock.desktop
+          install -m 644 $(pwd)/docs/images/justclock-icon.png %{buildroot}/usr/share/icons/hicolor/256x256/apps/justclock.png
+
+          %files
+          /usr/bin/justclock
+          /usr/share/applications/justclock.desktop
+          /usr/share/icons/hicolor/256x256/apps/justclock.png
+          EOF
+          rpmbuild --define "_topdir $RPMTOP" -bb "$RPMTOP/SPECS/justclock.spec"
+          cp "$RPMTOP"/RPMS/x86_64/*.rpm "dist/JustClock_${VER}_linux_x86_64.rpm"
+          rm -rf "$RPMTOP"
+
+          # 4. Universal .AppImage
+          APPDIR="dist/JustClock.AppDir"
+          mkdir -p "$APPDIR/usr/bin" \
+                   "$APPDIR/usr/share/applications" \
+                   "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+          cp target/release/justclock "$APPDIR/usr/bin/justclock"
+          chmod 755 "$APPDIR/usr/bin/justclock"
+          cp packaging/linux/justclock.desktop "$APPDIR/justclock.desktop"
+          cp packaging/linux/justclock.desktop "$APPDIR/usr/share/applications/justclock.desktop"
+          cp docs/images/justclock-icon.png "$APPDIR/justclock.png"
+          cp docs/images/justclock-icon.png "$APPDIR/.DirIcon"
+          cp docs/images/justclock-icon.png "$APPDIR/usr/share/icons/hicolor/256x256/apps/justclock.png"
+          cat > "$APPDIR/AppRun" <<'EOF'
+          #!/usr/bin/env sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/justclock" "$@"
+          EOF
+          chmod 755 "$APPDIR/AppRun"
+
+          curl -fsSL -o dist/appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x dist/appimagetool
+          ARCH=x86_64 dist/appimagetool --appimage-extract-and-run \
+            "$APPDIR" "dist/JustClock_${VER}_linux_amd64.AppImage"
+          rm -rf "$APPDIR" dist/appimagetool
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: dist/JustClock_*
+
+  build-macos:
+    needs: prepare
+    name: macOS (Apple Silicon, Intel & Universal)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos-universal
+
+      - name: Build Apple Silicon (arm64) & Intel (x64) release binaries
+        run: |
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+
+      - name: Generate .icns, Bundle JustClock.app, and Package .dmg / .pkg / .zip
+        run: |
+          set -euo pipefail
+          VER="${{ needs.prepare.outputs.version }}"
+          mkdir -p dist
+
+          # 1. Generate multi-resolution macOS JustClock.icns from master 512px PNG
+          ICONSET="dist/JustClock.iconset"
+          mkdir -p "$ICONSET"
+          for sz in 16 32 64 128 256 512; do
+            sips -z "$sz" "$sz" assets/icons/justclock_icon.png --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
+          done
+          cp "$ICONSET/icon_32x32.png"   "$ICONSET/icon_16x16@2x.png"
+          cp "$ICONSET/icon_64x64.png"   "$ICONSET/icon_32x32@2x.png"
+          cp "$ICONSET/icon_256x256.png" "$ICONSET/icon_128x128@2x.png"
+          cp "$ICONSET/icon_512x512.png" "$ICONSET/icon_256x256@2x.png"
+          iconutil -c icns "$ICONSET" -o dist/JustClock.icns
+          rm -rf "$ICONSET"
+
+          # 2. Combine into Universal (fat) Mach-O binary
+          lipo -create \
+            target/aarch64-apple-darwin/release/justclock \
+            target/x86_64-apple-darwin/release/justclock \
+            -output dist/justclock-universal
+
+          make_app_bundle() {
+            local BIN="$1"
+            local OUT_APP="$2"
+            rm -rf "$OUT_APP"
+            mkdir -p "$OUT_APP/Contents/MacOS" "$OUT_APP/Contents/Resources"
+            cp "$BIN" "$OUT_APP/Contents/MacOS/justclock"
+            chmod +x "$OUT_APP/Contents/MacOS/justclock"
+            cp dist/JustClock.icns "$OUT_APP/Contents/Resources/JustClock.icns"
+            sed "s/__VERSION__/${VER}/g" packaging/macos/Info.plist > "$OUT_APP/Contents/Info.plist"
+            codesign --force --deep --sign - "$OUT_APP"
+          }
+
+          make_dmg() {
+            local APP_PATH="$1"
+            local DMG_PATH="$2"
+            local STAGE="dist/dmg-stage"
+            rm -rf "$STAGE" "$DMG_PATH"
+            mkdir -p "$STAGE"
+            cp -R "$APP_PATH" "$STAGE/JustClock.app"
+            ln -s /Applications "$STAGE/Applications"
+            hdiutil create -volname "JustClock ${VER}" -srcfolder "$STAGE" -ov -format UDZO "$DMG_PATH"
+            rm -rf "$STAGE"
+          }
+
+          # Apple Silicon (arm64)
+          make_app_bundle target/aarch64-apple-darwin/release/justclock dist/arm64/JustClock.app
+          make_dmg dist/arm64/JustClock.app "dist/JustClock_${VER}_macos_arm64.dmg"
+          ditto -c -k --sequesterRsrc --keepParent dist/arm64/JustClock.app "dist/JustClock_${VER}_macos_arm64_portable.zip"
+
+          # Intel (x64)
+          make_app_bundle target/x86_64-apple-darwin/release/justclock dist/x64/JustClock.app
+          make_dmg dist/x64/JustClock.app "dist/JustClock_${VER}_macos_x64.dmg"
+          ditto -c -k --sequesterRsrc --keepParent dist/x64/JustClock.app "dist/JustClock_${VER}_macos_x64_portable.zip"
+
+          # Universal (arm64 + x64) DMG & PKG
+          make_app_bundle dist/justclock-universal dist/universal/JustClock.app
+          make_dmg dist/universal/JustClock.app "dist/JustClock_${VER}_macos_universal.dmg"
+
+          pkgbuild \
+            --component dist/universal/JustClock.app \
+            --install-location /Applications \
+            --identifier io.justclock.app \
+            --version "${VER}" \
+            dist/justclock-component.pkg
+          productbuild \
+            --package dist/justclock-component.pkg \
+            "dist/JustClock_${VER}_macos_universal.pkg"
+
+          rm -rf dist/arm64 dist/x64 dist/universal dist/justclock-universal dist/justclock-component.pkg dist/JustClock.icns
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-all
+          path: dist/JustClock_*
+
+  publish:
+    needs: [prepare, build-windows, build-linux, build-macos]
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-assets
+        run: |
+          sha256sum JustClock_* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ needs.prepare.outputs.tag }}"
+          TITLE="JustClock ${TAG} - Windows, Linux & macOS Release"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes-file docs/RELEASE_NOTES.md --latest
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* --title "$TITLE" --notes-file docs/RELEASE_NOTES.md --latest
+          fi

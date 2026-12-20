@@ -1,0 +1,24 @@
+[package]
+name = "justclock-app"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "justclock"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+justclock-core.workspace = true
+justclock-platform.workspace = true
+justclock-render.workspace = true
+justclock-ui.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(windows)'.build-dependencies]
+winres = "0.1"

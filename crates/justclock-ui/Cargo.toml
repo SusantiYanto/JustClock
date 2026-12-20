@@ -1,0 +1,19 @@
+[package]
+name = "justclock-ui"
+version.workspace = true
+edition.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+eframe.workspace = true
+egui.workspace = true
+justclock-core.workspace = true
+justclock-render.workspace = true
+rfd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tiny-skia.workspace = true
+tracing.workspace = true
